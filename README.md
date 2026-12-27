@@ -1,6 +1,6 @@
 # gdm-weather
 
-Weather effects (snow, rain, fog) on the GDM login screen. A clear or cloudy sky draws nothing.
+Location based weather effects (snow, rain, fog) on the GDM login screen. A clear or cloudy sky draws nothing.
 
 [gdm-weather-demo-video.webm](https://github.com/user-attachments/assets/95e74665-e93f-4304-831e-88750cb7839e)
 
