@@ -7,10 +7,31 @@ Weather effects (snow, rain, fog) on the GDM login screen. A clear or cloudy sky
 Add the flake input:
 
 ```nix
-inputs.gdm-weather.url = "github:Some1and2-xc/gdm-weather";
+gdm-weather.url = "github:Some1and2-xc/gdm-weather";
 ```
 
 Then add `inputs.gdm-weather.nixosModules.default` to your system's modules.
+
+Example Flake Setup:
+```nix
+
+{
+  inputs = {
+    nixpkgs.url = "...";
+    gdm-weather.url = "github:Some1and2-xc/gdm-weather";
+  };
+  outputs = { self, nixpkgs, gdm-weather, ... } @ inputs: {
+    nixosConfigurations.yourhostname = nixpkgs.lib.nixosSystem {
+      modules = [
+        ./configuration.nix
+        inputs.gdm-weather.nixosModules.default
+      ];
+    };
+  };
+}
+```
+
+with the service configured elsewhere.
 
 ## Configure
 
