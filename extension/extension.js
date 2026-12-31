@@ -117,14 +117,11 @@ export default class GdmWeatherExtension extends Extension {
             return;
 
         const effect = new EFFECTS[name]();
-        const time = effect.get_uniform_location('u_time');
-        const width = effect.get_uniform_location('u_width');
-        const height = effect.get_uniform_location('u_height');
         const start = GLib.get_monotonic_time();
         const update = () => {
-            effect.set_uniform_float(time, 1, [(GLib.get_monotonic_time() - start) / 1e6]);
-            effect.set_uniform_float(width, 1, [global.stage.width]);
-            effect.set_uniform_float(height, 1, [global.stage.height]);
+            effect.setFloat('u_time', (GLib.get_monotonic_time() - start) / 1e6);
+            effect.setFloat('u_width', global.stage.width);
+            effect.setFloat('u_height', global.stage.height);
             effect.queue_repaint();
         };
         update();

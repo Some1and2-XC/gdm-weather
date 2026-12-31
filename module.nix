@@ -2,6 +2,12 @@
 let
   cfg = config.services.gdm-weather;
   uuid = "gdm-weather@local";
+  testedVersions = [ "50" ];
+  detectedVersion = lib.versions.major pkgs.gnome-shell.version;
+  metadata = pkgs.writeText "metadata.json" (builtins.toJSON (
+    builtins.fromJSON (builtins.readFile ./extension/metadata.json)
+    // { "shell-version" = [ cfg.gnomeShellVersion ]; }
+  ));
   settings = pkgs.writeText "gdm-weather.json" (builtins.toJSON {
     inherit (cfg) weather latitude longitude showSelector background;
   });
@@ -10,10 +16,18 @@ let
     mkdir -p $dir
     cp -r ${./extension}/. $dir/
     cp ${settings} $dir/config.json
+    install -m644 ${metadata} $dir/metadata.json
   '';
 in
 {
   options.services.gdm-weather = {
+    gnomeShellVersion = lib.mkOption {
+      type = lib.types.str;
+      default = detectedVersion;
+      defaultText = lib.literalExpression "major version of pkgs.gnome-shell";
+      example = "50";
+      description = "GNOME Shell major version to build the extension for.";
+    };
     weather = lib.mkOption {
       type = lib.types.enum [ "auto" "snow" "rain" "fog" "clear" ];
       default = "auto";
@@ -37,6 +51,12 @@ in
   };
 
   config = {
+    warnings =
+      lib.optional (!lib.elem cfg.gnomeShellVersion testedVersions)
+        "services.gdm-weather: not tested on GNOME Shell ${cfg.gnomeShellVersion}; it may or may not work."
+      ++ lib.optional (cfg.gnomeShellVersion != detectedVersion)
+        "services.gdm-weather: gnomeShellVersion is ${cfg.gnomeShellVersion} but nixpkgs provides ${detectedVersion}; the extension may not load.";
+
     assertions = [{
       assertion = cfg.weather != "auto" || (cfg.latitude != null && cfg.longitude != null);
       message = "services.gdm-weather: weather = \"auto\" needs latitude and longitude";

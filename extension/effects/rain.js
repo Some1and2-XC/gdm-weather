@@ -1,6 +1,4 @@
-import Cogl from 'gi://Cogl';
-import GObject from 'gi://GObject';
-import Shell from 'gi://Shell';
+import {createEffect} from '../effect.js';
 
 const DECLARATIONS = `
 uniform float u_time;
@@ -36,10 +34,5 @@ alpha = min(alpha, 0.6);
 cogl_color_out = vec4(vec3(0.75, 0.82, 0.92) * alpha, alpha);
 `;
 
-export default GObject.registerClass(
-class GdmWeatherRainEffect extends Shell.GLSLEffect {
-    vfunc_build_pipeline() {
-        this.add_glsl_snippet(
-            Cogl.SnippetHook.FRAGMENT, DECLARATIONS, CODE, true);
-    }
-});
+export default createEffect(
+    'GdmWeatherRainEffect', DECLARATIONS, CODE);
