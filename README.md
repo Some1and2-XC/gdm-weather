@@ -71,17 +71,46 @@ Then Rebuild. GDM live reloads so no reboot needed.
 
 ## Other distributions
 
-From the repository root:
+**1. Copy the extension files**
 
-```sh
-dest=/usr/share/gnome-shell/extensions/gdm-weather@local
-sudo mkdir -p "$dest"
-sudo cp -r extension/. "$dest/"
-echo '{"weather":"auto","latitude":51.51,"longitude":-0.13,"showSelector":false,"background":null}' |
-  sudo tee "$dest/config.json" >/dev/null
+Put everything inside `extension/` into this folder:
+
+`/usr/share/gnome-shell/extensions/gdm-weather@local/`
+
+**2. Add your settings**
+
+In that same folder, create `config.json`:
+
+```json
+{
+  "weather": "auto",
+  "latitude": 51.51,
+  "longitude": -0.13,
+  "showSelector": false,
+  "background": null
+}
 ```
 
-Then add `gdm-weather@local` to `org.gnome.shell enabled-extensions` in GDM's dconf database. The location of that database varies, so check your distribution's GDM documentation.
+**3. Turn it on**
+
+Create `/etc/dconf/db/gdm.d/90-gdm-weather` containing:
+
+```ini
+[org/gnome/shell]
+enabled-extensions=['gdm-weather@local']
+```
+
+**4. Ubuntu only**
+
+Copy `/usr/share/dconf/profile/gdm` to `/etc/dconf/profile/gdm`. In the copy, add this line directly below `user-db:user`:
+
+```
+system-db:gdm
+```
+
+**5. Apply**
+
+Run `sudo dconf update`, then reboot.
 
 ## Privacy
 
