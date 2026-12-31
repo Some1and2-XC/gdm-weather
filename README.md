@@ -9,8 +9,8 @@ Made for Gnome 50 & Gnome 51 (NixOS 26.05 and 26.11).
 
 | GNOME Shell | Expectation |
 | --- | --- |
-| 44 and older | Won't work, because extensions used a different module format before 45. |
-| 45-47 | Effects may work, but th weather button use `orientation`, which arrived as the replacement in 48. |
+| 44 and older | Won't work, because extensions used a different module format before 45 |
+| 45-47 | Effects may work, but the weather button use `orientation`, which arrived as the replacement in 48 |
 | 48-49 | Likely to work |
 | 50-51 | Tested and working |
 
