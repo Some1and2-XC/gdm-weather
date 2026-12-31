@@ -1,22 +1,29 @@
 import GLib from 'gi://GLib';
 import Soup from 'gi://Soup?version=3.0';
 
-// WMO weather codes to effect names; null means draw nothing
-export function effectFor(current, heatThreshold) {
+// Every effect that fits the current conditions (WMO weather codes)
+export function effectsFor(current, heatThreshold) {
     const code = current.weather_code;
-    if (code === 45 || code === 48)
-        return 'fog';
-    if ((code >= 71 && code <= 77) || code === 85 || code === 86)
-        return 'snow';
+    const fog = code === 45 || code === 48;
+    const snow = (code >= 71 && code <= 77) || code === 85 || code === 86;
+    const rain = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95;
+    const effects = [];
+    if (code <= 2) {
+        effects.push(current.is_day ? 'sunny' : 'stars');
+        if (current.temperature_2m >= heatThreshold)
+            effects.push('heat');
+    }
+    if (code >= 2 && !fog)
+        effects.push('clouds');
+    if (fog)
+        effects.push('fog');
+    if (snow)
+        effects.push('snow');
+    if (rain)
+        effects.push('rain');
     if (code >= 95)
-        return 'storm';
-    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82))
-        return 'rain';
-    if (code > 2)
-        return 'clouds';
-    if (current.temperature_2m >= heatThreshold)
-        return 'heat';
-    return current.is_day ? 'sunny' : 'stars';
+        effects.push('lightning');
+    return effects;
 }
 
 // How hard it is raining or snowing, going by the weather code
@@ -50,7 +57,7 @@ export function fetchEffect(session, latitude, longitude, heatThreshold, cancell
                     const data = JSON.parse(new TextDecoder().decode(bytes.get_data()));
                     const now = data.current;
                     resolve({
-                        effect: effectFor(now, heatThreshold),
+                        effects: effectsFor(now, heatThreshold),
                         intensity: intensityFor(now.weather_code),
                         wind: windFor(now.wind_speed_10m, now.wind_direction_10m),
                     });

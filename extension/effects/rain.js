@@ -6,7 +6,6 @@ uniform float u_width;
 uniform float u_height;
 uniform float u_wind;
 uniform float u_intensity;
-uniform float u_storm;
 
 float hash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -33,23 +32,15 @@ vec2 px = cogl_tex_coord0_in.xy * vec2(u_width, u_height);
 float alpha = rainLayer(px, 14.0, 650.0, 18.0, 1.0) * 0.25
             + rainLayer(px, 23.0, 850.0, 28.0, 2.0) * 0.35
             + rainLayer(px, 41.0, 1100.0, 42.0, 3.0) * 0.45;
-alpha = min(alpha, 0.6);
+// Extra sheets for heavy rain: none at 1, double weight at 2
+float heavy = clamp((u_intensity - 1.0) * 2.0, 0.0, 2.0);
+alpha += heavy * (rainLayer(px, 9.0, 750.0, 22.0, 4.0) * 0.22
+                + rainLayer(px, 13.0, 950.0, 34.0, 5.0) * 0.25
+                + rainLayer(px, 19.0, 1200.0, 48.0, 6.0) * 0.28);
+alpha = min(alpha, 0.75);
 vec3 colour = vec3(0.75, 0.82, 0.92) * alpha;
 
-// Lightning, only during storms
-float slot = floor(u_time / 8.0);
-float since = mod(u_time, 8.0) - 1.0 - 5.0 * hash(vec2(slot, 4.0));
-float flash = step(0.0, since) * exp(-since * 7.0)
-            + step(0.25, since) * exp(-(since - 0.25) * 5.0) * 0.6;
-flash *= u_storm * step(0.35, hash(vec2(slot, 9.0)));
-float y = px.y / 40.0;
-float bend = mix(hash(vec2(floor(y), slot)), hash(vec2(floor(y) + 1.0, slot)), fract(y)) - 0.5;
-float x = u_width * (0.1 + 0.8 * hash(vec2(slot, 2.0))) + bend * 70.0;
-float bolt = (1.0 - smoothstep(0.5, 2.5, abs(px.x - x)))
-           * (1.0 - smoothstep(u_height * 0.3, u_height * 0.55, px.y));
-float light = min(flash, 1.0) * (0.22 * (1.0 - 0.6 * px.y / u_height) + 0.6 * bolt);
-cogl_color_out = vec4(colour + vec3(0.88, 0.9, 1.0) * light * (1.0 - alpha),
-                      alpha + light * (1.0 - alpha));
+cogl_color_out = vec4(colour, alpha);
 `;
 
 export default createEffect(

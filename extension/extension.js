@@ -10,6 +10,7 @@ import Background from './background.js';
 import CloudsEffect from './effects/clouds.js';
 import FogEffect from './effects/fog.js';
 import HeatEffect from './effects/heat.js';
+import LightningEffect from './effects/lightning.js';
 import RainEffect from './effects/rain.js';
 import SnowEffect from './effects/snow.js';
 import StarsEffect from './effects/stars.js';
@@ -17,10 +18,13 @@ import SunnyEffect from './effects/sunny.js';
 import Selector from './selector.js';
 import {fetchEffect} from './weather.js';
 
-const EFFECTS = {fog: FogEffect, rain: RainEffect, snow: SnowEffect,
-    heat: HeatEffect, stars: StarsEffect,
-    sunny: SunnyEffect,
-    clouds: CloudsEffect, storm: RainEffect};
+const EFFECTS = {stars: StarsEffect, sunny: SunnyEffect, clouds: CloudsEffect,
+    fog: FogEffect, snow: SnowEffect, rain: RainEffect,
+    lightning: LightningEffect, heat: HeatEffect};
+// Bottom to top. Heat is not listed: it bends the wallpaper underneath.
+const ORDER = ['stars', 'sunny', 'clouds', 'fog', 'snow', 'rain', 'lightning'];
+// Single words that stand for a set of effects
+const PRESETS = {clear: [], storm: ['clouds', 'rain', 'lightning']};
 
 export default class GdmWeatherExtension extends Extension {
     enable() {
@@ -31,66 +35,119 @@ export default class GdmWeatherExtension extends Extension {
 
         const [, contents] = this.dir.get_child('config.json').load_contents(null);
         this._config = JSON.parse(new TextDecoder().decode(contents));
-        if (this._config.background)
-            this._background = new Background(this._group, this._config.background,
-                () => this._layer && this._setEffect(this._name));
+        this._active = new Map();    // effect name -> its actors and timelines
+        if (this._config.background) {
+            this._background = new Background(this._group, this._config.background, () => {
+                // The wallpaper widgets were replaced, so redo the heat effect
+                if (this._active.has('heat')) {
+                    this._remove('heat');
+                    this._update();
+                }
+            });
+        }
 
         if (!St.Settings.get().enable_animations)
             return;
 
-        // The background gives the shader something to draw over
-        this._layer = new St.Widget({
-            reactive: false,
-            style: 'background-color: white;',
-        });
-        this._layer.add_constraint(new Clutter.BindConstraint({
-            source: global.stage,
-            coordinate: Clutter.BindCoordinate.SIZE,
-        }));
-        this._layer.hide();    // until we know the weather
-        this._group.add_child(this._layer);
         this._childId = this._group.connect('child-added', () => this._raise());
-
-        this._name = null;
         this._forecast = null;    // last result from the weather service
         this._session = null;
 
         const {weather, latitude, longitude, showSelector} = this._config;
+        // null means automatic; otherwise the set of effects chosen
+        this._manual = weather === 'auto' ? null
+            : new Set(Array.isArray(weather) ? weather : PRESETS[weather] ?? [weather]);
+
         if (showSelector) {
-            const modes = ['snow', 'rain', 'storm', 'fog', 'clouds', 'sunny', 'stars', 'heat', 'clear'];
-            if (latitude !== null && longitude !== null)
-                modes.unshift('auto');
             this._selector = new Selector(
-                this._group, modes, weather, mode => this._setMode(mode));
+                this._group, latitude !== null && longitude !== null,
+                () => this._toggleAuto(), name => this._toggle(name));
         }
-        this._setMode(weather);
+        this._update();
     }
 
-    // Keep the effect above the login dialog, and the button above both
-    _raise() {
-        this._group.set_child_above_sibling(this._layer, null);
-        if (this._selector)
-            this._group.set_child_above_sibling(this._selector.actor, null);
+    _current() {
+        return new Set(this._manual ?? this._forecast?.effects ?? []);
     }
 
-    _setMode(mode) {
-        this._mode = mode;
-        if (mode !== 'auto') {
-            this._apply(mode === 'clear' ? null : mode);
-            return;
+    _toggleAuto() {
+        // Unticking Automatic keeps whatever is on screen
+        this._manual = this._manual ? null : this._current();
+        this._update();
+    }
+
+    _toggle(name) {
+        const chosen = this._current();
+        if (!chosen.delete(name))
+            chosen.add(name);
+        this._manual = chosen;
+        this._update();
+    }
+
+    // Start and stop only what changed, so other effects carry on undisturbed
+    _update() {
+        const wanted = this._current();
+        for (const name of this._active.keys()) {
+            if (!wanted.has(name))
+                this._remove(name);
         }
-        this._apply(this._forecast?.effect ?? null);
+        for (const name of wanted) {
+            if (!this._active.has(name))
+                this._add(name);
+        }
+        this._raise();
+        this._selector?.update(!this._manual, wanted);
+
         // Contact the weather service only once it is needed
-        if (!this._session) {
+        if (!this._manual && !this._session) {
             this._session = new Soup.Session({timeout: 20});
             this._cancellable = new Gio.Cancellable();
             this._refresh();
         }
     }
 
-    _apply(name) {
-        if (name !== this._name)
-            this._setEffect(name);
+    _add(name) {
+        const entry = {timelines: [], widgets: [], bent: []};
+        if (name === 'heat') {
+            if (!this._background)
+                console.warn('gdm-weather: the heat effect needs a background image');
+            for (const widget of this._background?.widgets ?? []) {
+                entry.timelines.push(this._animate(widget, name, widget));
+                entry.bent.push(widget);
+            }
+        } else {
+            const widget = new St.Widget({reactive: false, style: 'background-color: white;'});
+            widget.add_constraint(new Clutter.BindConstraint({
+                source: global.stage,
+                coordinate: Clutter.BindCoordinate.SIZE,
+            }));
+            entry.timelines.push(this._animate(widget, name, global.stage));
+            entry.widgets.push(widget);
+        }
+        this._active.set(name, entry);
+        entry.widgets.forEach(widget => this._group.add_child(widget));
+        entry.timelines.forEach(timeline => timeline.start());
+    }
+
+    _remove(name) {
+        const {timelines, widgets, bent} = this._active.get(name);
+        timelines.forEach(timeline => timeline.stop());
+        widgets.forEach(widget => widget.destroy());
+        // Background widgets may already be gone after a monitor change
+        const current = this._background?.widgets ?? [];
+        bent.filter(w => current.includes(w)).forEach(w => w.clear_effects());
+        this._active.delete(name);
+    }
+
+    // Keep the layers in order above the login dialog, and the button on top
+    _raise() {
+        const actors = ORDER.flatMap(name => this._active.get(name)?.widgets ?? []);
+        if (this._selector)
+            actors.push(this._selector.actor);
+        for (const actor of actors) {
+            if (actor.get_parent() === this._group)
+                this._group.set_child_above_sibling(actor, null);
+        }
     }
 
     async _refresh() {
@@ -103,8 +160,7 @@ export default class GdmWeatherExtension extends Extension {
             if (cancellable.is_cancelled())
                 return;
             this._forecast = forecast;
-            if (this._mode === 'auto')
-                this._apply(forecast.effect);
+            this._update();
         } catch (e) {
             if (cancellable.is_cancelled())
                 return;
@@ -118,24 +174,6 @@ export default class GdmWeatherExtension extends Extension {
         });
     }
 
-    _setEffect(name) {
-        this._stop();
-        this._name = name;
-        if (!name)
-            return;
-
-        // Heat bends the wallpaper itself; everything else draws on top
-        if (name === 'heat') {
-            if (!this._background)
-                console.warn('gdm-weather: the heat effect needs a background image');
-            for (const widget of this._background?.widgets ?? [])
-                this._animate(widget, name, widget);
-        } else {
-            this._animate(this._layer, name, global.stage);
-            this._layer.show();
-        }
-    }
-
     _animate(actor, name, sizeSource) {
         const effect = new EFFECTS[name]();
         const start = GLib.get_monotonic_time();
@@ -144,7 +182,7 @@ export default class GdmWeatherExtension extends Extension {
         const update = () => {
             const now = GLib.get_monotonic_time();
             // Forecast values (automatic mode only) times your multipliers
-            const forecast = this._mode === 'auto' ? this._forecast : null;
+            const forecast = this._manual ? null : this._forecast;
             const wind = (forecast?.wind ?? 1) * (this._config.wind ?? 1);
             const intensity = (forecast?.intensity ?? 1) * (this._config.intensity ?? 1);
             // Accumulated, so a change in wind never makes anything jump sideways
@@ -154,7 +192,6 @@ export default class GdmWeatherExtension extends Extension {
             effect.setFloat('u_wind', wind);
             effect.setFloat('u_drift', drift);
             effect.setFloat('u_intensity', intensity);
-            effect.setFloat('u_storm', name === 'storm' ? 1 : 0);
             effect.setFloat('u_width', sizeSource.width);
             effect.setFloat('u_height', sizeSource.height);
             effect.queue_repaint();
@@ -164,17 +201,7 @@ export default class GdmWeatherExtension extends Extension {
 
         const timeline = new Clutter.Timeline({actor, duration: 1000, repeat_count: -1});
         timeline.connect('new-frame', update);
-        timeline.start();
-        this._timelines.push(timeline);
-    }
-
-    _stop() {
-        this._timelines?.forEach(t => t.stop());
-        this._timelines = [];
-        // Hide first: without an effect the layer is solid white
-        this._layer?.hide();
-        this._layer?.clear_effects();
-        this._background?.widgets.forEach(w => w.clear_effects());
+        return timeline;
     }
 
     disable() {
@@ -186,14 +213,13 @@ export default class GdmWeatherExtension extends Extension {
         this._retryId = null;
         this._selector?.destroy();
         this._selector = null;
-        this._stop();
+        for (const name of [...this._active?.keys() ?? []])
+            this._remove(name);
         this._background?.destroy();
         this._background = null;
         if (this._childId)
             this._group.disconnect(this._childId);
         this._childId = null;
-        this._layer?.destroy();
-        this._layer = null;
         this._group = null;
     }
 }

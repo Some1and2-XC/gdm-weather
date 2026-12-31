@@ -29,9 +29,14 @@ in
       description = "GNOME Shell major version to build the extension for.";
     };
     weather = lib.mkOption {
-      type = lib.types.enum [ "auto" "snow" "rain" "storm" "fog" "clouds" "sunny" "stars" "heat" "clear" ];
+      type = let
+        layers = [ "sunny" "stars" "clouds" "fog" "snow" "rain" "lightning" "heat" ];
+      in lib.types.either
+        (lib.types.enum (layers ++ [ "auto" "storm" "clear" ]))
+        (lib.types.listOf (lib.types.enum layers));
       default = "auto";
-      description = "Follow the local weather, or always show one condition.";
+      example = [ "clouds" "rain" ];
+      description = "Follow the local weather, or always show these effects.";
     };
     latitude = lib.mkOption {
       type = lib.types.nullOr lib.types.float;
