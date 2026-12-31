@@ -2,7 +2,7 @@
 let
   cfg = config.services.gdm-weather;
   uuid = "gdm-weather@local";
-  supportedVersions = [ "48", "49", "50", "51" ];
+  supportedVersions = [ "48" "49" "50" "51" ];
   detectedVersion = lib.versions.major pkgs.gnome-shell.version;
   metadata = pkgs.writeText "metadata.json" (builtins.toJSON (
     builtins.fromJSON (builtins.readFile ./extension/metadata.json)
