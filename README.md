@@ -73,9 +73,7 @@ Then Rebuild. GDM live reloads so no reboot needed.
 
 **1. Copy the extension files**
 
-Put everything inside `extension/` into this folder:
-
-`/usr/share/gnome-shell/extensions/gdm-weather@local/`
+Copy everything from `extension/*` into `/usr/share/gnome-shell/extensions/gdm-weather@local/`.
 
 **2. Add your settings**
 
@@ -110,7 +108,12 @@ system-db:gdm
 
 **5. Apply**
 
-Run `sudo dconf update`, then reboot.
+Run `sudo dconf update`.
+
+**6. Getting Help**
+
+If you run into any issues at all, please feel free to open a github issue. I would be happy to provide
+install steps for more distros + gnome versions :)
 
 ## Privacy
 
