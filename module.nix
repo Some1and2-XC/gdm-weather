@@ -2,7 +2,7 @@
 let
   cfg = config.services.gdm-weather;
   uuid = "gdm-weather@local";
-  testedVersions = [ "50" ];
+  supportedVersions = [ "48", "49", "50", "51" ];
   detectedVersion = lib.versions.major pkgs.gnome-shell.version;
   metadata = pkgs.writeText "metadata.json" (builtins.toJSON (
     builtins.fromJSON (builtins.readFile ./extension/metadata.json)
@@ -25,7 +25,7 @@ in
       type = lib.types.str;
       default = detectedVersion;
       defaultText = lib.literalExpression "major version of pkgs.gnome-shell";
-      example = "50";
+      example = "51";
       description = "GNOME Shell major version to build the extension for.";
     };
     weather = lib.mkOption {
@@ -52,8 +52,8 @@ in
 
   config = {
     warnings =
-      lib.optional (!lib.elem cfg.gnomeShellVersion testedVersions)
-        "services.gdm-weather: not tested on GNOME Shell ${cfg.gnomeShellVersion}; it may or may not work."
+      lib.optional (!lib.elem cfg.gnomeShellVersion supportedVersions)
+        "services.gdm-weather: Unsupported version of GNOME Shell ${cfg.gnomeShellVersion}; it may or may not work."
       ++ lib.optional (cfg.gnomeShellVersion != detectedVersion)
         "services.gdm-weather: gnomeShellVersion is ${cfg.gnomeShellVersion} but nixpkgs provides ${detectedVersion}; the extension may not load.";
 

@@ -4,6 +4,17 @@ Location based weather effects (snow, rain, fog) on the GDM login screen. A clea
 
 [gdm-weather-demo-video.webm](https://github.com/user-attachments/assets/95e74665-e93f-4304-831e-88750cb7839e)
 
+## Support:
+Made for Gnome 50 & Gnome 51 (NixOS 26.05 and 26.11).
+
+| GNOME Shell | Expectation |
+| --- | --- |
+| 44 and older | Won't work, because extensions used a different module format before 45. |
+| 45-47 | Effects may work, but th weather button use `orientation`, which arrived as the replacement in 48. |
+| 48-49 | Likely to work |
+| 50-51 | Tested and working |
+
+
 ## Install (NixOS)
 
 Add the flake input:
