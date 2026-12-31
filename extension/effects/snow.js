@@ -4,6 +4,8 @@ const DECLARATIONS = `
 uniform float u_time;
 uniform float u_width;
 uniform float u_height;
+uniform float u_drift;
+uniform float u_intensity;
 
 float hash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -12,6 +14,7 @@ float hash(vec2 p) {
 // One grid of falling flakes; returns their light at this pixel
 float snowLayer(vec2 px, float cell, float speed, float seed) {
     px.y -= mod(u_time * speed, cell * 289.0);
+    px.x -= mod(u_drift * speed * 0.35, cell * 289.0);    // wind
     float row = floor(px.y / cell);
     float column = floor(px.x / cell);
     float light = 0.0;
@@ -19,10 +22,13 @@ float snowLayer(vec2 px, float cell, float speed, float seed) {
     // Look one cell to each side so flakes can drift widely
     for (int i = -1; i <= 1; i++) {
         vec2 id = vec2(column + float(i), mod(row, 289.0));
-        float a = hash(id + seed);
-        float b = hash(id + seed + 17.0);
-        float c = hash(id + seed + 41.0);
-        float d = hash(id + seed + 73.0);
+        vec2 key = vec2(mod(id.x, 289.0), id.y);
+        float a = hash(key + seed);
+        float b = hash(key + seed + 17.0);
+        float c = hash(key + seed + 41.0);
+        float d = hash(key + seed + 73.0);
+        if (hash(key + seed + 99.0) > 0.65 * u_intensity)
+            continue;
 
         vec2 centre = (vec2(id.x, row) + 0.25 + 0.5 * vec2(a, b)) * cell;
         // Long sweep one way and partly back

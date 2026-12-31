@@ -9,7 +9,7 @@ let
     // { "shell-version" = [ cfg.gnomeShellVersion ]; }
   ));
   settings = pkgs.writeText "gdm-weather.json" (builtins.toJSON {
-    inherit (cfg) weather latitude longitude showSelector background heatThreshold;
+    inherit (cfg) weather latitude longitude showSelector background heatThreshold wind intensity;
   });
   gdm-weather = pkgs.runCommandLocal "gnome-shell-extension-gdm-weather" { } ''
     dir=$out/share/gnome-shell/extensions/${uuid}
@@ -29,7 +29,7 @@ in
       description = "GNOME Shell major version to build the extension for.";
     };
     weather = lib.mkOption {
-      type = lib.types.enum [ "auto" "snow" "rain" "fog" "sunny" "stars" "stars-a" "heat" "clear" ];
+      type = lib.types.enum [ "auto" "snow" "rain" "storm" "fog" "clouds" "sunny" "stars" "heat" "clear" ];
       default = "auto";
       description = "Follow the local weather, or always show one condition.";
     };
@@ -45,6 +45,16 @@ in
       type = lib.types.number;
       default = 28;
       description = "Temperature in °C at which a clear sky becomes a heat wave.";
+    };
+    wind = lib.mkOption {
+      type = lib.types.number;
+      default = 1;
+      description = "Multiplier for wind: 0 is still, 2 is twice as windy.";
+    };
+    intensity = lib.mkOption {
+      type = lib.types.number;
+      default = 1;
+      description = "Multiplier for how heavy or strong effects look.";
     };
     showSelector = lib.mkEnableOption "the weather button on the login screen";
     background = lib.mkOption {

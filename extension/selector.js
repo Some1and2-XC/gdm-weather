@@ -2,8 +2,8 @@ import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-const LABELS = {auto: 'Automatic', snow: 'Snow', rain: 'Rain', fog: 'Fog', clear: 'Off',
-    sunny: 'Sunny', stars: 'Stars', 'stars-a': 'Stars (astigmatism)', heat: 'Heat wave'};
+const LABELS = {auto: 'Automatic', snow: 'Snow', rain: 'Rain', fog: 'Fog', clear: 'Off', storm: 'Thunderstorm', clouds: 'Clouds',
+    sunny: 'Sunny', stars: 'Stars', heat: 'Heat wave'};
 
 // Button in the bottom-left corner that opens a list of weather choices
 export default class Selector {

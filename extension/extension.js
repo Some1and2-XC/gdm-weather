@@ -7,19 +7,20 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import Background from './background.js';
+import CloudsEffect from './effects/clouds.js';
 import FogEffect from './effects/fog.js';
 import HeatEffect from './effects/heat.js';
 import RainEffect from './effects/rain.js';
 import SnowEffect from './effects/snow.js';
 import StarsEffect from './effects/stars.js';
-import StarsAEffect from './effects/stars-a.js';
 import SunnyEffect from './effects/sunny.js';
 import Selector from './selector.js';
 import {fetchEffect} from './weather.js';
 
 const EFFECTS = {fog: FogEffect, rain: RainEffect, snow: SnowEffect,
     heat: HeatEffect, stars: StarsEffect,
-    'stars-a': StarsAEffect, sunny: SunnyEffect};
+    sunny: SunnyEffect,
+    clouds: CloudsEffect, storm: RainEffect};
 
 export default class GdmWeatherExtension extends Extension {
     enable() {
@@ -56,7 +57,7 @@ export default class GdmWeatherExtension extends Extension {
 
         const {weather, latitude, longitude, showSelector} = this._config;
         if (showSelector) {
-            const modes = ['snow', 'rain', 'fog', 'sunny', 'stars', 'stars-a', 'heat', 'clear'];
+            const modes = ['snow', 'rain', 'storm', 'fog', 'clouds', 'sunny', 'stars', 'heat', 'clear'];
             if (latitude !== null && longitude !== null)
                 modes.unshift('auto');
             this._selector = new Selector(
@@ -78,7 +79,7 @@ export default class GdmWeatherExtension extends Extension {
             this._apply(mode === 'clear' ? null : mode);
             return;
         }
-        this._apply(this._forecast);
+        this._apply(this._forecast?.effect ?? null);
         // Contact the weather service only once it is needed
         if (!this._session) {
             this._session = new Soup.Session({timeout: 20});
@@ -97,13 +98,13 @@ export default class GdmWeatherExtension extends Extension {
         const {latitude, longitude, heatThreshold} = this._config;
         let delay = 15 * 60;
         try {
-            const name = await fetchEffect(
+            const forecast = await fetchEffect(
                 this._session, latitude, longitude, heatThreshold, cancellable);
             if (cancellable.is_cancelled())
                 return;
-            this._forecast = name;
+            this._forecast = forecast;
             if (this._mode === 'auto')
-                this._apply(name);
+                this._apply(forecast.effect);
         } catch (e) {
             if (cancellable.is_cancelled())
                 return;
@@ -138,8 +139,22 @@ export default class GdmWeatherExtension extends Extension {
     _animate(actor, name, sizeSource) {
         const effect = new EFFECTS[name]();
         const start = GLib.get_monotonic_time();
+        let last = start;
+        let drift = 0;
         const update = () => {
-            effect.setFloat('u_time', (GLib.get_monotonic_time() - start) / 1e6);
+            const now = GLib.get_monotonic_time();
+            // Forecast values (automatic mode only) times your multipliers
+            const forecast = this._mode === 'auto' ? this._forecast : null;
+            const wind = (forecast?.wind ?? 1) * (this._config.wind ?? 1);
+            const intensity = (forecast?.intensity ?? 1) * (this._config.intensity ?? 1);
+            // Accumulated, so a change in wind never makes anything jump sideways
+            drift += wind * (now - last) / 1e6;
+            last = now;
+            effect.setFloat('u_time', (now - start) / 1e6);
+            effect.setFloat('u_wind', wind);
+            effect.setFloat('u_drift', drift);
+            effect.setFloat('u_intensity', intensity);
+            effect.setFloat('u_storm', name === 'storm' ? 1 : 0);
             effect.setFloat('u_width', sizeSource.width);
             effect.setFloat('u_height', sizeSource.height);
             effect.queue_repaint();
