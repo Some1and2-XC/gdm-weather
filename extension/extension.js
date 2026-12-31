@@ -12,12 +12,14 @@ import HeatEffect from './effects/heat.js';
 import RainEffect from './effects/rain.js';
 import SnowEffect from './effects/snow.js';
 import StarsEffect from './effects/stars.js';
+import StarsAEffect from './effects/stars-a.js';
 import SunnyEffect from './effects/sunny.js';
 import Selector from './selector.js';
 import {fetchEffect} from './weather.js';
 
 const EFFECTS = {fog: FogEffect, rain: RainEffect, snow: SnowEffect,
-    heat: HeatEffect, stars: StarsEffect, sunny: SunnyEffect};
+    heat: HeatEffect, stars: StarsEffect,
+    'stars-a': StarsAEffect, sunny: SunnyEffect};
 
 export default class GdmWeatherExtension extends Extension {
     enable() {
@@ -29,7 +31,8 @@ export default class GdmWeatherExtension extends Extension {
         const [, contents] = this.dir.get_child('config.json').load_contents(null);
         this._config = JSON.parse(new TextDecoder().decode(contents));
         if (this._config.background)
-            this._background = new Background(this._group, this._config.background);
+            this._background = new Background(this._group, this._config.background,
+                () => this._layer && this._setEffect(this._name));
 
         if (!St.Settings.get().enable_animations)
             return;
@@ -53,7 +56,7 @@ export default class GdmWeatherExtension extends Extension {
 
         const {weather, latitude, longitude, showSelector} = this._config;
         if (showSelector) {
-            const modes = ['snow', 'rain', 'fog', 'sunny', 'stars', 'heat', 'clear'];
+            const modes = ['snow', 'rain', 'fog', 'sunny', 'stars', 'stars-a', 'heat', 'clear'];
             if (latitude !== null && longitude !== null)
                 modes.unshift('auto');
             this._selector = new Selector(
@@ -120,33 +123,43 @@ export default class GdmWeatherExtension extends Extension {
         if (!name)
             return;
 
+        // Heat bends the wallpaper itself; everything else draws on top
+        if (name === 'heat') {
+            if (!this._background)
+                console.warn('gdm-weather: the heat effect needs a background image');
+            for (const widget of this._background?.widgets ?? [])
+                this._animate(widget, name, widget);
+        } else {
+            this._animate(this._layer, name, global.stage);
+            this._layer.show();
+        }
+    }
+
+    _animate(actor, name, sizeSource) {
         const effect = new EFFECTS[name]();
         const start = GLib.get_monotonic_time();
         const update = () => {
             effect.setFloat('u_time', (GLib.get_monotonic_time() - start) / 1e6);
-            effect.setFloat('u_width', global.stage.width);
-            effect.setFloat('u_height', global.stage.height);
+            effect.setFloat('u_width', sizeSource.width);
+            effect.setFloat('u_height', sizeSource.height);
             effect.queue_repaint();
         };
         update();
-        this._layer.add_effect(effect);
+        actor.add_effect(effect);
 
-        this._timeline = new Clutter.Timeline({
-            actor: this._layer,
-            duration: 1000,
-            repeat_count: -1,
-        });
-        this._timeline.connect('new-frame', update);
-        this._timeline.start();
-        this._layer.show();
+        const timeline = new Clutter.Timeline({actor, duration: 1000, repeat_count: -1});
+        timeline.connect('new-frame', update);
+        timeline.start();
+        this._timelines.push(timeline);
     }
 
     _stop() {
-        this._timeline?.stop();
-        this._timeline = null;
+        this._timelines?.forEach(t => t.stop());
+        this._timelines = [];
         // Hide first: without an effect the layer is solid white
         this._layer?.hide();
         this._layer?.clear_effects();
+        this._background?.widgets.forEach(w => w.clear_effects());
     }
 
     disable() {

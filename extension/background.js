@@ -4,7 +4,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 // One copy of the image per monitor, underneath the login dialog
 export default class Background {
-    constructor(parent, path) {
+    constructor(parent, path, onRebuild) {
         const uri = Gio.File.new_for_path(path).get_uri();
         let widgets = [];
         this._clear = () => {
@@ -25,8 +25,16 @@ export default class Background {
                 widgets.push(widget);
             }
         };
-        this._monitorsId = Main.layoutManager.connect('monitors-changed', build);
+        this._monitorsId = Main.layoutManager.connect('monitors-changed', () => {
+            build();
+            onRebuild();
+        });
+        this._widgets = () => widgets;
         build();
+    }
+
+    get widgets() {
+        return this._widgets();
     }
 
     destroy() {

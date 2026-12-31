@@ -29,7 +29,7 @@ in
       description = "GNOME Shell major version to build the extension for.";
     };
     weather = lib.mkOption {
-      type = lib.types.enum [ "auto" "snow" "rain" "fog" "sunny" "stars" "heat" "clear" ];
+      type = lib.types.enum [ "auto" "snow" "rain" "fog" "sunny" "stars" "stars-a" "heat" "clear" ];
       default = "auto";
       description = "Follow the local weather, or always show one condition.";
     };
