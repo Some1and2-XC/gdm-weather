@@ -64,6 +64,7 @@ Then Rebuild. GDM live reloads so no reboot needed.
 |---|---|---|
 | `weather` | `"auto"` | Follow local weather, or fix one condition |
 | `latitude`, `longitude` | `null` | Required when `weather = "auto"` |
+| `heatThreshold` | `28` | °C at which a clear sky shows heat |
 | `showSelector` | `false` | Allow changing the weather at the login screen |
 | `background` | `null` | Wallpaper image for the login screen |
 
@@ -84,6 +85,7 @@ In that same folder, create `config.json`:
   "weather": "auto",
   "latitude": 51.51,
   "longitude": -0.13,
+  "heatThreshold":28,
   "showSelector": false,
   "background": null
 }

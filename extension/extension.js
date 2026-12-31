@@ -8,12 +8,16 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import Background from './background.js';
 import FogEffect from './effects/fog.js';
+import HeatEffect from './effects/heat.js';
 import RainEffect from './effects/rain.js';
 import SnowEffect from './effects/snow.js';
+import StarsEffect from './effects/stars.js';
+import SunnyEffect from './effects/sunny.js';
 import Selector from './selector.js';
 import {fetchEffect} from './weather.js';
 
-const EFFECTS = {fog: FogEffect, rain: RainEffect, snow: SnowEffect};
+const EFFECTS = {fog: FogEffect, rain: RainEffect, snow: SnowEffect,
+    heat: HeatEffect, stars: StarsEffect, sunny: SunnyEffect};
 
 export default class GdmWeatherExtension extends Extension {
     enable() {
@@ -49,7 +53,7 @@ export default class GdmWeatherExtension extends Extension {
 
         const {weather, latitude, longitude, showSelector} = this._config;
         if (showSelector) {
-            const modes = ['snow', 'rain', 'fog', 'clear'];
+            const modes = ['snow', 'rain', 'fog', 'sunny', 'stars', 'heat', 'clear'];
             if (latitude !== null && longitude !== null)
                 modes.unshift('auto');
             this._selector = new Selector(
@@ -87,11 +91,11 @@ export default class GdmWeatherExtension extends Extension {
 
     async _refresh() {
         const cancellable = this._cancellable;
-        const {latitude, longitude} = this._config;
+        const {latitude, longitude, heatThreshold} = this._config;
         let delay = 15 * 60;
         try {
             const name = await fetchEffect(
-                this._session, latitude, longitude, cancellable);
+                this._session, latitude, longitude, heatThreshold, cancellable);
             if (cancellable.is_cancelled())
                 return;
             this._forecast = name;
