@@ -41,11 +41,10 @@ function windFor(speed, direction) {
     return Math.sin(direction * Math.PI / 180) > 0 ? -strength : strength;
 }
 
-export function fetchEffect(session, latitude, longitude, heatThreshold, cancellable) {
-    const message = Soup.Message.new('GET',
-        'https://api.open-meteo.com/v1/forecast' +
-        `?latitude=${latitude}&longitude=${longitude}&current=weather_code,temperature_2m,is_day` +
-        ',wind_speed_10m,wind_direction_10m');
+function getJson(session, url, cancellable) {
+    const message = Soup.Message.new('GET', url);
+    if (!message)
+        return Promise.reject(new Error(`invalid URL: ${url}`));
 
     return new Promise((resolve, reject) => {
         session.send_and_read_async(message, GLib.PRIORITY_DEFAULT, cancellable,
@@ -53,17 +52,51 @@ export function fetchEffect(session, latitude, longitude, heatThreshold, cancell
                 try {
                     const bytes = source.send_and_read_finish(result);
                     if (message.get_status() !== Soup.Status.OK)
-                        throw new Error(`HTTP ${message.get_status()}`);
-                    const data = JSON.parse(new TextDecoder().decode(bytes.get_data()));
-                    const now = data.current;
-                    resolve({
-                        effects: effectsFor(now, heatThreshold),
-                        intensity: intensityFor(now.weather_code),
-                        wind: windFor(now.wind_speed_10m, now.wind_direction_10m),
-                    });
+                        throw new Error(`HTTP ${message.get_status()} from ${message.get_uri().get_host()}`);
+                    resolve(JSON.parse(new TextDecoder().decode(bytes.get_data())));
                 } catch (e) {
                     reject(e);
                 }
             });
     });
+}
+
+// Approximate location of this network's public IP address
+export async function fetchLocation(session, cancellable) {
+    const data = await getJson(session, 'https://ipwho.is/', cancellable);
+    if (data.success === false || !Number.isFinite(data.latitude) || !Number.isFinite(data.longitude))
+        throw new Error('location lookup failed');
+    return {latitude: data.latitude, longitude: data.longitude};
+}
+
+export async function fetchEffect(session, latitude, longitude, heatThreshold, cancellable) {
+    const data = await getJson(session,
+        'https://api.open-meteo.com/v1/forecast' +
+        `?latitude=${latitude}&longitude=${longitude}` +
+        '&current=weather_code,temperature_2m,is_day,wind_speed_10m,wind_direction_10m',
+        cancellable);
+    const now = data.current;
+    return {
+        effects: effectsFor(now, heatThreshold),
+        intensity: intensityFor(now.weather_code),
+        wind: windFor(now.wind_speed_10m, now.wind_direction_10m),
+    };
+}
+
+// Your own endpoint: {"effects": ["rain"], "wind": 1, "intensity": 1}
+export function parseApi(data) {
+    if (!Array.isArray(data?.effects))
+        throw new Error('the API reply needs an "effects" list');
+    const known = ['sunny', 'stars', 'clouds', 'fog', 'snow', 'rain', 'lightning', 'heat'];
+    const number = (value, min, max) =>
+        Number.isFinite(value) ? Math.min(Math.max(value, min), max) : 1;
+    return {
+        effects: data.effects.filter(name => known.includes(name)),
+        wind: number(data.wind, -3, 3),
+        intensity: number(data.intensity, 0, 2),
+    };
+}
+
+export async function fetchApi(session, url, cancellable) {
+    return parseApi(await getJson(session, url, cancellable));
 }

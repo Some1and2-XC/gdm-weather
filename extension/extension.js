@@ -16,7 +16,7 @@ import SnowEffect from './effects/snow.js';
 import StarsEffect from './effects/stars.js';
 import SunnyEffect from './effects/sunny.js';
 import Selector from './selector.js';
-import {fetchEffect} from './weather.js';
+import {fetchApi, fetchEffect, fetchLocation} from './weather.js';
 
 const EFFECTS = {stars: StarsEffect, sunny: SunnyEffect, clouds: CloudsEffect,
     fog: FogEffect, snow: SnowEffect, rain: RainEffect,
@@ -52,15 +52,17 @@ export default class GdmWeatherExtension extends Extension {
         this._childId = this._group.connect('child-added', () => this._raise());
         this._forecast = null;    // last result from the weather service
         this._session = null;
+        this._location = null;    // filled in by autoLocation
 
-        const {weather, latitude, longitude, showSelector} = this._config;
+        const {weather, latitude, longitude, showSelector, apiUrl, autoLocation} = this._config;
+        const hasAuto = !!(apiUrl || autoLocation || (latitude !== null && longitude !== null));
         // null means automatic; otherwise the set of effects chosen
         this._manual = weather === 'auto' ? null
             : new Set(Array.isArray(weather) ? weather : PRESETS[weather] ?? [weather]);
 
         if (showSelector) {
             this._selector = new Selector(
-                this._group, latitude !== null && longitude !== null,
+                this._group, hasAuto,
                 () => this._toggleAuto(), name => this._toggle(name));
         }
         this._update();
@@ -152,11 +154,12 @@ export default class GdmWeatherExtension extends Extension {
 
     async _refresh() {
         const cancellable = this._cancellable;
-        const {latitude, longitude, heatThreshold} = this._config;
-        let delay = 15 * 60;
+        const {apiUrl, apiRefreshSeconds} = this._config;
+        let delay = apiUrl ? apiRefreshSeconds ?? 60 : 15 * 60;
         try {
-            const forecast = await fetchEffect(
-                this._session, latitude, longitude, heatThreshold, cancellable);
+            const forecast = apiUrl
+                ? await fetchApi(this._session, apiUrl, cancellable)
+                : await this._localForecast(cancellable);
             if (cancellable.is_cancelled())
                 return;
             this._forecast = forecast;
@@ -172,6 +175,23 @@ export default class GdmWeatherExtension extends Extension {
             this._refresh();
             return GLib.SOURCE_REMOVE;
         });
+    }
+
+    async _localForecast(cancellable) {
+        const {latitude, longitude, heatThreshold, autoLocation} = this._config;
+        if (autoLocation && !this._location) {
+            try {
+                this._location = await fetchLocation(this._session, cancellable);
+            } catch (e) {
+                // Fall back to configured coordinates, if there are any
+                if (latitude === null || longitude === null)
+                    throw e;
+                console.warn(`gdm-weather: ${e.message}`);
+            }
+        }
+        const place = this._location ?? {latitude, longitude};
+        return fetchEffect(this._session, place.latitude, place.longitude,
+            heatThreshold, cancellable);
     }
 
     _animate(actor, name, sizeSource) {

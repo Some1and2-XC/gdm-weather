@@ -9,7 +9,8 @@ let
     // { "shell-version" = [ cfg.gnomeShellVersion ]; }
   ));
   settings = pkgs.writeText "gdm-weather.json" (builtins.toJSON {
-    inherit (cfg) weather latitude longitude showSelector background heatThreshold wind intensity;
+    inherit (cfg) weather latitude longitude showSelector background heatThreshold wind intensity
+      apiUrl apiRefreshSeconds autoLocation;
   });
   gdm-weather = pkgs.runCommandLocal "gnome-shell-extension-gdm-weather" { } ''
     dir=$out/share/gnome-shell/extensions/${uuid}
@@ -61,6 +62,17 @@ in
       default = 1;
       description = "Multiplier for how heavy or strong effects look.";
     };
+    apiUrl = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "Your own endpoint to drive the effects, used instead of the weather service.";
+    };
+    apiRefreshSeconds = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 60;
+      description = "How often to ask apiUrl.";
+    };
+    autoLocation = lib.mkEnableOption "finding the location from the public IP address";
     showSelector = lib.mkEnableOption "the weather button on the login screen";
     background = lib.mkOption {
       type = lib.types.nullOr (lib.types.strMatching "/.*");
@@ -78,8 +90,9 @@ in
         "services.gdm-weather: gnomeShellVersion is ${cfg.gnomeShellVersion} but nixpkgs provides ${detectedVersion}; the extension may not load.";
 
     assertions = [{
-      assertion = cfg.weather != "auto" || (cfg.latitude != null && cfg.longitude != null);
-      message = "services.gdm-weather: weather = \"auto\" needs latitude and longitude";
+      assertion = cfg.weather != "auto" || cfg.apiUrl != null || cfg.autoLocation
+        || (cfg.latitude != null && cfg.longitude != null);
+      message = "services.gdm-weather: weather = \"auto\" needs apiUrl, autoLocation, or latitude and longitude";
     }];
 
     environment.systemPackages = [ gdm-weather ];
