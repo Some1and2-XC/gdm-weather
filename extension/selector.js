@@ -2,11 +2,12 @@ import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-const LABELS = {auto: 'Automatic', snow: 'Snow', rain: 'Rain', fog: 'Fog', clear: 'Clear'};
+const LABELS = {auto: 'Automatic', sunny: 'Sunny', stars: 'Stars', clouds: 'Clouds',
+    fog: 'Fog', snow: 'Snow', rain: 'Rain', lightning: 'Lightning', heat: 'Heat wave'};
 
-// Button in the bottom-left corner that opens a list of weather choices
+// Button in the bottom-left corner that opens a list of checkboxes
 export default class Selector {
-    constructor(parent, modes, current, onSelect) {
+    constructor(parent, hasAuto, onAuto, onToggle) {
         this.actor = new St.Widget({layout_manager: new Clutter.BinLayout()});
 
         const column = new St.BoxLayout({
@@ -26,22 +27,15 @@ export default class Selector {
         });
         column.add_child(list);
 
-        const items = new Map();
-        const mark = selected => {
-            for (const [mode, item] of items)
-                item.label = `${mode === selected ? '● ' : ''}${LABELS[mode]}`;
-        };
-        for (const mode of modes) {
+        this._items = new Map();
+        for (const name of Object.keys(LABELS)) {
+            if (name === 'auto' && !hasAuto)
+                continue;
             const item = new St.Button({style_class: 'button', can_focus: true});
-            item.connect('clicked', () => {
-                mark(mode);
-                list.hide();
-                onSelect(mode);
-            });
-            items.set(mode, item);
+            item.connect('clicked', () => (name === 'auto' ? onAuto() : onToggle(name)));
+            this._items.set(name, item);
             list.add_child(item);
         }
-        mark(current);
 
         const toggle = new St.Button({
             style_class: 'button',
@@ -63,6 +57,13 @@ export default class Selector {
         this._monitorsId = Main.layoutManager.connect('monitors-changed', place);
         place();
         parent.add_child(this.actor);
+    }
+
+    update(auto, active) {
+        for (const [name, item] of this._items) {
+            const ticked = name === 'auto' ? auto : active.has(name);
+            item.label = `${ticked ? '☑' : '☐'}  ${LABELS[name]}`;
+        }
     }
 
     destroy() {

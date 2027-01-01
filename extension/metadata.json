@@ -2,6 +2,6 @@
   "uuid": "gdm-weather@local",
   "name": "GDM Weather",
   "description": "Gentle weather overlay for the login screen",
-  "shell-version": ["50"],
+  "shell-version": ["50", "51"],
   "session-modes": ["gdm"]
 }
